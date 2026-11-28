@@ -1,133 +1,52 @@
-# GASdf (Gasless $ASDF Relay)
+# GASdf
 
-> **Gasless transaction execution layer for Solana.**  
-> Users pay fees in **USDC, USDT, or SOL** with zero SOL required. The relay sponsors network fees and atomically converts & burns the fee in **$ASDF** (`9zB5wRarXMj86MymwLumSKA1Dx35zPqqKfcZtK1Spump`).
-> B2B2C: integrators embed GASdf, end users never connect directly.
+**Independent, non-custodial admission and programmable settlement infrastructure on Solana for applications and agents.**
 
-[![Public Relay](https://img.shields.io/badge/relay-gasdf.talaria.build-success)](https://gasdf.talaria.build/health)
-[![SDK Tests](https://img.shields.io/badge/sdk%20tests-70%2F70%20passing-brightgreen)](packages/sdk)
-[![Relay Tests](https://img.shields.io/badge/relay%20tests-38%2F38%20passing-brightgreen)](relay-gateway)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+The first experimental vertical is sponsored checkout: a user signs a transaction, GASdf coordinates its execution through Kora, and the application verifies settlement before granting access. Gasless execution is a capability, not the entire product. The application retains ownership of its offer, pricing and entitlement.
 
----
+## Current state
 
-## The Problem
+- A sponsored SPL burn with a zero-SOL test wallet was confirmed on an isolated local validator using Kora 3.0.0 and the existing GASdf client. The HTTP route, SQLite session and JSONL ledger were exercised.
+- The business invariant of a unique settlement per obligation did not pass. Swap, end-to-end SDK integration, finality, operating economics and current production deployment remain unverified.
+- **No live financial pilot is approved by this evidence.** See the [roadmap](docs/ROADMAP.md) and [GAS0](https://github.com/zeyxx/GASdf/issues/30) for the evidence and outstanding gates.
 
-On Solana, recurring subscriptions face two major checkout drop-offs:
-1. **Manual Swaps:** Users are forced to find a DEX and manually swap their funds into the protocol token ($ASDF) before subscribing.
-2. **Missing Gas:** Wallets holding sufficient tokens (USDC/USDT) often lack the fractional SOL needed to pay transaction fees.
+## Integration
 
-## The Solution
+The source package is [gasdf-sdk](packages/sdk/README.md), in `packages/sdk`. The current checkout client is `GasdfClient`. The following is a source-level example for an explicitly authorized isolated test gateway, not a live integration instruction:
 
-GASdf is an autonomous, sovereign relay gateway:
-- **Zero SOL required:** The relay acts as the fee-payer (via hardened Kora signer) so users can transact with an empty SOL balance.
-- **Atomic Swap & Burn:** Converts input tokens (USDC, USDT, SOL) into $ASDF via Jupiter and burns the exact fee in the **same atomic transaction**.
-- **Drop-in Frontend Integration:** Consumer backends remain untouched. The client SDK handles quoting, transaction building, and sponsored relay submission.
+```ts
+import { GasdfClient } from 'gasdf-sdk';
 
----
-
-## What GASdf IS (and ISN'T)
-
-**IS**: Gasless transaction execution layer. B2B2C (integrators embed, end users never connect directly).
-**IS NOT**: Trading agent, token scanner, oracle, wallet, or subscription billing engine.
-
-GASdf provides execution. Trading decisions, token discovery, and scoring are separate concerns
-handled by integrators (e.g., TrenchScanner for intelligence, a trading agent for decisions).
-
----
-
-## Production Endpoints
-
-- **Public Endpoint:** `https://gasdf.talaria.build`
-- **Health Check:** `https://gasdf.talaria.build/health`
-- **Live Quote API:** `GET /subscription/quote/live?token=USDC&targetAsdf=30000`
-
----
-
-## Client Integration
-
-### 1. Install SDK
-
-```bash
-npm install github:zeyxx/GASdf#sdk
-```
-
-*(Or point directly to `packages/sdk` in a monorepo setup).*
-
-### 2. Request a Live Quote & Subscribe
-
-```typescript
-import { GasdfClient } from '@gasdf/sdk';
-
-const client = GasdfClient({
-  baseUrl: 'https://gasdf.talaria.build',
+const client = new GasdfClient({
+  gatewayUrl: 'http://127.0.0.1:3000',
 });
-
-// 1. Fetch live quote
-const quote = await client.getLiveQuote({
-  token: 'USDC',
-  targetAsdf: 30_000,
-  appId: 'trenchscanner',
-});
-
-console.log(`Input amount: ${quote.inputAmountFormatted} USDC`);
-console.log(`Valid for: ${quote.ttlSeconds}s`);
-
-// 2. Prepare transaction & submit via sponsored relay
-const session = await client.createSession({
-  appId: 'trenchscanner',
-  planId: 'pro-monthly',
-  buyerPubkey: userWallet.publicKey.toBase58(),
-  paymentToken: 'USDC',
-});
-
-const prepared = await client.prepareSessionTransaction(session.sessionId);
-
-// Sign with user wallet (authority over input token)
-const signedTx = await userWallet.signTransaction(prepared.transaction);
-
-// Relay co-signs fee payer and broadcasts
-const result = await client.submitSessionTransaction(session.sessionId, signedTx);
-console.log(`Transaction confirmed: https://solscan.io/tx/${result.txSignature}`);
+const quote = await client.getLiveQuote('USDC', 'pro-monthly', 'trenchscanner');
+console.log(quote.status, quote.inputAmountFormatted, quote.ttlSeconds);
 ```
 
-For full integration details and examples, see [`docs/CONSUMER_INTEGRATION.md`](docs/CONSUMER_INTEGRATION.md).
+The example plan is a fixture, not evidence of an accepted merchant offer. See the [integration guide](docs/INTEGRATION_GUIDE.md) for the contract and limitations. The standalone `sdk` branch is a historical 2.0.0 distribution; it is not the current source of truth.
 
----
+## Repository
 
-## Repository Structure
+| Location | Responsibility |
+| --- | --- |
+| [packages/sdk](packages/sdk) | TypeScript client and compatibility exports |
+| [relay-gateway](relay-gateway) | HTTP gateway, domain decisions, adapters and experimental facilitator |
+| [contracts](contracts) | Reference fixtures |
+| [programs/gasdf](programs/gasdf) | Historical Pinocchio program, not a required checkout dependency |
+| [scripts](scripts) | Development and operational utilities; inspect scope before execution |
 
-```
-├── packages/
-│   └── sdk/             # Canonical TypeScript SDK (@gasdf/sdk)
-├── relay-gateway/       # Production Relay Gateway (Express + Kora client + Jupiter router)
-├── examples/            # Consumer test flows (e.g. consumer-trenchscanner.mjs)
-├── contracts/           # Token & program specifications
-├── docs/                # Architecture, security audits & integration guides
-└── scripts/             # Local LiteSVM (Surfpool) & deployment tools
-```
+## Documentation
 
----
+- [PRD](docs/PRD.md): product boundaries.
+- [Architecture](docs/ARCHITECTURE.md): source-level system and contracts.
+- [Roadmap](docs/ROADMAP.md): evidence and gates.
+- [Tokenomics](docs/TOKENOMICS.md): economic model and unresolved questions.
+- [ADRs](docs/adr): historical decisions and proposals.
+- [Integration guide](docs/INTEGRATION_GUIDE.md): consumer-facing interface.
 
-## Security & Verification
-
-- **Adversarial Integrity Validation:** Every submitted wire transaction is decompiled and checked prior to relay co-signing. Tampered fee-payers, omitted burns, or modified amounts are rejected immediately.
-- **Isolated Signer:** Fee-payer private keys run inside an isolated LXC instance (`cynic-kora`), behind strict program and transfer whitelists.
-- **In-Memory Rate Limiting:** Quote routes are protected against API exhaustion (60 req/min/IP).
-- **LiteSVM Simulation:** Fully tested locally against Solana mainnet state via [Surfpool](https://github.com/solana-foundation/surfpool).
-
-Run tests locally:
-
-```bash
-# Test relay gateway
-cd relay-gateway && npm test
-
-# Test SDK
-cd packages/sdk && npm test
-```
-
----
+Offline test evidence belongs to the exact tested revision, not automatically to main. See [draft CI PR #31](https://github.com/zeyxx/GASdf/pull/31).
 
 ## License
 
-MIT © 2026 Titouan Corneloup (zeyxx).
+See [LICENSE](LICENSE): MIT with Commons Clause and an additional Paid Product condition. Prior express written permission is required for the uses specified there.

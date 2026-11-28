@@ -1,47 +1,28 @@
 # GASdf — Agent Protocol
 
-## What GASdf IS
-Execution layer for gasless Solana transactions. B2B2C: sells execution to integrators (B2B), end users never connect directly (B2C).
+## Authorities
 
-## What GASdf IS NOT
-Not a trading agent, not a scanner, not an oracle, not a wallet, not a subscription billing engine.
+- [PRD](docs/PRD.md): product boundaries and requirements.
+- [ARCHITECTURE](docs/ARCHITECTURE.md): source-level components, interfaces and authority of configuration.
+- [ROADMAP](docs/ROADMAP.md): capability maturity, evidence and gates.
+- [TOKENOMICS](docs/TOKENOMICS.md): economic model; do not invent tariffs, margins or distributions.
+- [ADRs](docs/adr): accepted decisions and proposed changes; proposed is not implemented.
+- [LICENSE](LICENSE): license terms. [Collaboration policy](docs/COLLABORATION_POLICY.md) remains a draft.
 
-## Architecture
-- Hexagonal: Domain (pure logic, zero I/O) / Adapters (side effects behind ports) / Facilitator (x402) / Gateway (HTTP)
-- DDD: bounded contexts (gasless, subscription, atomic), value objects, domain events
-- FCIS: pure logic in domain/, side effects in adapters/
+The default branch is the product source of truth. CI and distribution branches are not independent product authorities. Historical documents are provenance, not active instructions.
 
-## On-Chain vs Off-Chain
-- Off-chain (V1): tx assembly, gas payment, price oracle, auth, fee calculation, treasury, subscription state
-- On-chain (existing): token swap (Jupiter), token burn (SPL), token transfer (SPL)
-- On-chain (V2): fee verification, treasury multisig (Squads), subscription PDA
+## Engineering conventions
 
-## Economic Model
-- Flat fee: 50000 lamports base, 2.0x markup, 5000 lamports network fee
-- 100% direct burn (no treasury split, no golden ratio)
-- Burn threshold: $5.00 (5_000_000 base units for 6-decimal)
-- Burn cycle: 60s
-- Quote TTL: 60s
-- Ingress: gasdf.talaria.build
+- Code and commits: English.
+- Preserve the light hexagonal / functional-core imperative-shell decision in ADR-001; keep domain logic pure and I/O behind adapters. Do not create abstractions without a demonstrated need.
+- Reuse Solana, Kora and Jupiter primitives first. Do not rebuild a signer, facilitator or on-chain program without a demonstrated gap.
+- Keep merchant entitlement, scanner, trading decisions and agent orchestration outside GASdf. No mandatory dependency on TTX or CYNIC.
+- Preserve accepted ADR-002 intent and test the rent lifecycle before claiming it works.
+- Document configuration in its owning source; do not duplicate fees, token baskets, TTLs or test counts across documents.
+- Keep releases traceable to source. Do not remove public exports or the historical distribution branch without a consumer inventory and explicit migration decision.
 
-## Token Basket (V1)
-SOL, USDC, USDT, $ASDF (9zB5wRarXMj86MymwLumSKA1Dx35zPqqKfcZtK1Spump)
+## Evidence and permissions
 
-## Conventions
-- Code/commits: 100% English
-- Tests: 3 suites (gasless 19, SDK 70, relay-gateway 38)
-- No Docker (CYNIC infra for deployment)
-- No src/ (removed, was Phase 0 palimpsest)
-- SDK published as gasdf-sdk on npm
+Distinguish source present, tests executed at a pinned revision, isolated integration, observed runtime and accepted usage. Report unknowns explicitly. Never infer production readiness from a successful build or transaction confirmation alone.
 
-## Invariants
-- Non-custodial: user signs, server assembles, relayer pays gas
-- Atomic: swap + burn in 1 tx
-- Rent recovery: ADR-002
-- Threshold-aware burn: minimum $5
-- Append-only ledger: data/ledger.jsonl
-
-## Relationships
-- TrenchScanner (sollama58): intelligence layer, sends curated alerts via webhook
-- Trading agent (separate project): consumes TrenchScanner signals, calls GASdf for execution
-- CYNIC: orchestration framework (long-term, not in critical path)
+Keep tests offline or isolated by default. No live signing, spending, treasury operations, deployment, secret access, external integration or merge without separate authorization. Do not publish exploitable security details. GAS0/E01 evidence is recorded in [issue #30](https://github.com/zeyxx/GASdf/issues/30).

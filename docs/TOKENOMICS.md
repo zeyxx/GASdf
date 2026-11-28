@@ -1,5 +1,12 @@
 # GASdf service tokenomics
 
+> Economic reference from the November 5 cleanup, not a verified runtime tariff or proof of profitability. GAS0 does not authorize a new tariff, treasury allocation, funding mechanism or burn operation. The historical PRD/AGENTS markup statement (2.0x, 5,000 lamport network fee) was inconsistent with the formula below; no choice of effective production tariff is inferred.
+
+## Accounting boundary
+
+Record separately: merchant consideration (including an ASDF burn where the offer calls for it), network fee, priority fee, rent advanced/recovered, GASdf service revenue retained, sponsor funding and operating costs. A merchant burn is not automatically GASdf revenue. Sustainability remains unknown until retained revenue and actual costs are demonstrated. E01 used synthetic tokens and free/mock pricing; the observed local network fee is not a tariff.
+
+
 Flat fee model. No tiers, no rewards, no yield gate, no golden ratio split.
 The burn worker burns 100% of received $ASDF directly. All amounts append-only
 in the cost ledger.
@@ -25,7 +32,7 @@ Slippage quote→swap is paid by the user. ATA rents are measured service costs.
 
 ## 2. Burn
 
-The burn worker runs every 60s (distributed lock, 120s TTL). It:
+The previous economic design describes a 60s burn cycle (distributed lock, 120s TTL). The following is the intended behavior; automatic runtime execution has not been verified:
 
 1. Checks $ASDF balance in the treasury ATA. If > 0, burns 100% directly.
 2. Checks stablecoin balances (USDC, USDT, PYUSD). If >= $5.00, swaps to
@@ -38,9 +45,7 @@ Burn proof recorded per cycle: signature, amount, method, network.
 
 ## 3. Accepted tokens
 
-Whitelist model (Phase 0). Accepted: USDC, USDT, PYUSD, SOL, WSOL, $ASDF.
-
-HolDex-listed tokens can be merged into the whitelist (1h cache TTL).
+The historical economic model listed USDC, USDT, PYUSD, SOL, WSOL and $ASDF and contemplated HolDex expansion. This is not the current checkout acceptance list. The source checkout registry loaded by the gateway lists SOL, USDC and USDT; consult [payment-tokens.json](../contracts/subscription-reference/fixtures/payment-tokens.json) and [ARCHITECTURE](ARCHITECTURE.md). No expansion is authorized here.
 
 No K-score, no tiers, no conviction gating. Whitelist only.
 
@@ -52,11 +57,11 @@ No K-score, no tiers, no conviction gating. Whitelist only.
 - Origin: pump.fun (not mintable)
 - ~15% already burned via creator fees
 
-## 5. Constants
+## 5. Previously documented constants (not a runtime read-back)
 
 | Constant | Value | Source |
 |----------|-------|--------|
-| Quote TTL | 60s | `config.QUOTE_TTL_SECONDS` |
+| Default live quote TTL | 60s | `relay-gateway/src/domain/quote/decision.ts`; distinct from session TTL |
 | Burn threshold | $5.00 | `relay-gateway/src/burn/batch-burn.ts` (5_000_000 base units) |
 | Burn interval | 60s | `relay-gateway/src/burn/batch-burn.ts` |
 | Base fee | 50000 lamports | `config.BASE_FEE_LAMPORTS` |
@@ -76,5 +81,4 @@ No K-score, no tiers, no conviction gating. Whitelist only.
 - Staking (never implemented)
 - Rewards on holdings (never implemented)
 
-These may be revisited if the need is proven. The service turns hybrid only
-when the need is proven.
+These are superseded or unimplemented historical mechanisms, not active policy. Any reconsideration requires a demonstrated need and a new decision. The earlier cost and burn assumptions require verification; no economic implementation is changed by this reconciliation.

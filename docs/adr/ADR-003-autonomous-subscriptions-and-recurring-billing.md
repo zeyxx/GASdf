@@ -1,6 +1,7 @@
 # ADR-003: Autonomous Solana Subscriptions & Gas-as-a-Service (GaaS)
 
 - **Status:** Proposed
+- **GAS0 reconciliation:** historical proposal, not approved implementation. The V1 production assertion below was not re-attested; [E01](../ROADMAP.md) established only partial local integration. Compare native Solana Subscriptions & Allowances and Kora before implementing a proprietary PDA or agentic execution layer.
 - **Date:** 2026-10-28
 - **Author:** zeyxx
 - **Scope:** `GASdf` (`gasdf-sdk`, `relay-gateway`, `kora-signer`)
@@ -19,8 +20,8 @@ Furthermore, true "Web2-style" recurring billing (automatic periodic debits with
 
 ## 2. Architecture & Delivery Phases
 
-### Phase 1: 1-Click Atomic Subscription (Delivered & In Production)
-- **Status:** Active in `gasdf-sdk@2.0.1` and `relay-gateway` (`https://gasdf.talaria.build/`).
+### Phase 1: 1-Click Atomic Subscription (historical delivery claim)
+- **Original claim:** Active in `gasdf-sdk@2.0.1` and `relay-gateway` (`https://gasdf.talaria.build/`).
 - **Signature Model:** 1 single on-chain signature from the user.
 - **Gas Model:** Gas sponsored by Kora Signer (`feePayer`). User pays 0 SOL.
 - **Settlement:** Atomic single-transaction execution bundling Jupiter DEX swap, destination payment/burn, and immediate closure of transient ATAs to reclaim rent in SOL (ADR-002).

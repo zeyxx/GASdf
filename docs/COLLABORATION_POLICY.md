@@ -2,7 +2,7 @@
 
 **Status:** draft v0.1 — operator-decided, 2026-10-18
 **Scope:** all joint touchpoints between GASdf (gasless relay, operator-owned) and the projects maintained by @gcrtrd (TrenchScanner, XSCanner, TokenSage, CultScreener, and successors).
-**Companion docs:** `gasdf-DECISIONS.md` (decisions log), `TOKENOMICS.md` (current — flat fee model).
+**Companion docs:** [PRD](PRD.md), [TOKENOMICS](TOKENOMICS.md), [ARCHITECTURE](ARCHITECTURE.md) and [LICENSE](../LICENSE). The old decisions log is historical provenance only. This policy remains a draft, not an agreed contract or evidence of integration. API, economics, roles and legal statements below are historical draft terms pending reconciliation; they do not override those authorities.
 
 ---
 
@@ -31,7 +31,7 @@ revenue, and release cycle. Integration happens through **APIs only**.
 
 1. **API-only integration.** No shared codebase, no shared database, no shared
    deploy. Communication via normalized JSON/HTTP over the public API.
-2. **Versioned API.** GASdf exposes `/v1/*` with a documented contract
+2. **Versioned API.** The draft proposes versioned routes with a documented contract (the current source uses `/subscription`, see [ARCHITECTURE](ARCHITECTURE.md))
    (`docs/api/*.md`). Breaking changes require a version bump and 30 days notice.
 3. **Auth.** API keys (per-consumer) + HMAC for privileged calls. No shared
    secrets. Each party rotates its own keys independently.
@@ -55,7 +55,7 @@ revenue, and release cycle. Integration happens through **APIs only**.
    @gcrtrd's monetization (subscriptions, pay-per-scan, x402) is separate.
    GASdf fees are a cost of execution for @gcrtrd's users, not a revenue share.
 3. **No cross-subsidy.** GASdf does not subsidize @gcrtrd users' fees below cost.
-   Any discount (e.g. ASDF holder tier) is funded by GASdf's own margin, not
+   Any future explicitly approved discount is funded by GASdf's own margin, not
    by @gcrtrd.
 4. **Burn attribution.** Burns executed via GASdf are attributed to GASdf's
    treasury/protocol. @gcrtrd does not claim burn credit.
@@ -86,8 +86,7 @@ revenue, and release cycle. Integration happens through **APIs only**.
 1. **Code ownership.** Each party owns its own repo and code. No IP transfer
    without a written agreement and, for GASdf, without the Cayman SPC entity
    (per FOUNDATION.md BLOC 3).
-2. **License.** GASdf is MIT (confirmed). @gcrtrd projects choose their own
-   license. Cross-use of code requires explicit license grant.
+2. **License.** See the current [LICENSE](../LICENSE), including the Commons Clause and Paid Product condition. @gcrtrd projects choose their own license. Cross-use requires the applicable permission; this draft grants none.
 3. **Trademarks.** Each party owns its name/brand. No use of the other's brand
    in marketing without written consent.
 4. **Patents.** None filed by either party as of this document. If either files,

@@ -1,65 +1,36 @@
 # GASdf Product Roadmap
 
-## Vision
-Autonomous, self-sustaining gasless relay and subscription gateway on Solana.
-No reliance on outside capital: fees sustain the network runner, profits drive $ASDF buyback and burn.
+Product direction: [PRD](PRD.md). This document tracks capability maturity and gates, not a second vision or an economic policy.
 
----
+## Evidence baseline
 
-## Phase 1: Core Foundation & Strict Token Basket (Current)
-Target: Absolute stability, zero-leak economic safety, proven profitability.
+- Source: main `f9abaae0e8d51846d9e2a224de0185bebcfdfac4`.
+- [Draft PR #31](https://github.com/zeyxx/GASdf/pull/31), head `ca15d09c7e3fa9bfcde65f6f807f125bc2305e4c`: [offline CI run 45047467569](https://github.com/zeyxx/GASdf/actions/runs/45047467569) on 22 November 2026, Relay build + 38/38, SDK typecheck + 68/68. These results are not a main or live integration attestation.
+- [GAS1-E01 receipt](https://github.com/zeyxx/GASdf/issues/30#issuecomment-7247076587), 28 November 2026: same CI head, isolated Agave 4.2.0, official Kora 3.0.0; partial local integration, business invariant failed, no-go live.
+- [GAS0 R1](https://github.com/zeyxx/GASdf/issues/30#issuecomment-7247173788): convergence and component classification.
 
-- [x] Kora Signer Integration: Bare Rust binary + systemd running 24/7 on Proxmox LXC 107.
-- [x] Relay Gateway: TypeScript ESM gateway with x402 payment facilitator (`exact` & `upto` schemes).
-- [x] Domain Logic Port: Pure DDD vocabulary for gasless & subscriptions with zero-I/O decisions.
-- [x] Subscription API: Endpoints `/subscription/plans`, `/tokens`, `/sessions`, `/quote`, `/settle`.
-- [x] Append-Only Ledger: Full accounting of every micro-fee and subscription settlement.
-- [x] Threshold-Aware Batch Burn: Burn evaluator preventing fee dissipation (minimum $5 threshold).
-- [x] Automated Test Suite: 3 suites (gasless 19/19, SDK 70/70, relay-gateway 38/38).
-- [x] Strict Token Basket: SOL, USDC, USDT, $ASDF.
-- [ ] Automated SOL Refill Loop: Auto-replenish Kora signer when balance drops below 0.5 SOL SAFU threshold.
-- [ ] External Integration Spec for @gcrtrd: Concrete client SDK / snippet for TrenchScanner.
+## Current capability matrix
 
----
+| Capability | Source | Executed evidence | Runtime / accepted use |
+| --- | --- | --- | --- |
+| Relay and SDK offline tests | Present | PR #31 pass at pinned head | Unknown |
+| Sponsored burn with zero user SOL | Present | E01 confirmed localnet; 10,000 test lamports sponsored, one user signature | Unknown |
+| HTTP settlement, SQLite and ledger | Present | E01 first settlement persisted; business uniqueness failed | No live pilot |
+| Quote / Jupiter swap / conditional rent | Present | Quote and integrity unit coverage; full swap/rent not re-proven in E01 | Unknown |
+| Consumer SDK and merchant activation | Present / illustrative | Offline SDK tests; full path not executed | Unknown |
+| Refill and batch burn | Decision logic / utility code | Offline tests; automatic execution not proven | Unknown |
+| x402 exact / upto | Present | Kit peer conflict observed; end-to-end not tested here | Unknown |
+| Recurring billing | Proposed | Native-first research, no integration | Unknown |
+| Privacy | Research | No integration | Unknown |
 
-## Phase 2: Dynamic Community Expansion (HolDex / CultScreener)
-Target: Open payment support to the wider Solana memecoin ecosystem once Phase 1 is proven viable.
+E01's confirmation is not finality. Pricing used free/mock configuration; it is not evidence of margin or market cost. Merchant offers and adoption are unverified.
 
-- [ ] CultScreener Adapter: Periodic ingestion of verified tokens via `GET /api/tokens`.
-- [ ] Dynamic Slippage Guard: Real-time Jupiter route evaluation per token.
-- [ ] Onchain Program Gate (Pinocchio): Move payment validation onchain when treasury revenues justify audit cost.
+## Ordered gates
 
----
+1. **GAS0 convergence:** reconcile source authorities, review offline CI independently, read back runtime only under authorization; preserve the accepted ADRs and mark proposed/legacy surfaces. No automatic merge.
+2. **GAS1-E02:** correct the business uniqueness/reconciliation invariant and execute a targeted regression of E01, including recovery and evidence of finality. This requires its own implementation authorization.
+3. **Consumer validation:** test the SDK contract, complete swap/burn/rent composition and an isolated merchant entitlement flow. Validate the release and compatibility before retiring historical SDK exports.
+4. **Product and economic qualification:** obtain an independently authorized consumer need and measure service costs, retained revenue, funding and operational constraints. No live pilot without the necessary approvals and evidence.
+5. **Conditional expansion:** native recurring settlement, agent payments, x402, broader tokens, privacy and trust mechanisms only where a gap and use case are demonstrated. Trading-agent strategies and TTX are not GASdf milestones.
 
-## Phase 3: Trading Agent Integration (B2B2C)
-Target: Enable automated trading agents to use GASdf for gasless execution.
-
-- [ ] Webhook contract definition (alert card JSON format, HMAC, retry)
-- [ ] Webhook receiver in trading agent (not GASdf)
-- [ ] GASdf end-to-end test (devnet, sign + relay with real wallet)
-- [ ] Trading agent scaffold (structure, deps, config)
-- [ ] Reuse evaluation of GCR's heuristics (packages/core/src/curation/)
-- [ ] Stats API consumption (bearer token, calibration loop)
-- [ ] Integration with TrenchScanner execution flow (useWallet().signTransaction)
-
----
-
-## Phase 4: Subscription & On-chain Program (V2)
-Target: Recurring billing and on-chain trust for B2B scaling.
-
-- [ ] Squads multisig for treasury (B2B trust)
-- [ ] On-chain fee verification program (B2B trust, "provably fair")
-- [ ] Subscription PDA (recurring billing on-chain)
-- [ ] Token delegation (1-time upfront, no monthly pop-ups)
-- [ ] Renewal logic (cron/keeper/user-triggered)
-- [ ] Revocation (user can revoke delegation anytime)
-
----
-
-## Phase 5: Scaling & SEO/GEO
-Target: Public trust, discoverability, ecosystem growth.
-
-- [ ] Public documentation (API reference, integration guide)
-- [ ] SEO-optimized landing page
-- [ ] On-chain program audit (if V2 deployed)
-- [ ] Ecosystem integrations (more dApps beyond TrenchScanner)
+GAS0 remains open. Source changes, merges, deployments and financial operations are separately authorized. Historical phases and claims remain available in the [previous roadmap](https://github.com/zeyxx/GASdf/blob/f9abaae0e8d51846d9e2a224de0185bebcfdfac4/docs/ROADMAP.md).

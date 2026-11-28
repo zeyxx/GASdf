@@ -1,7 +1,9 @@
 # ADR-002: SVM Ephemeral ATA Lifecycle & Rent Exemption Recovery
 
 ## Status
-Accepted & Implemented (Commit `1f35f18c`, PR #29)
+Accepted & Implemented in source (Commit `1f35f18c`, PR #29).
+
+GAS0 reconciliation: the accepted conditional rent-recovery intent is retained. The full swap/rent path and deployed execution policy were not re-proven by GAS1-E01. The values and consequences below describe the original design, not a current measured runtime guarantee.
 
 ## Context
 On Solana, creating an Associated Token Account (ATA) requires an immutable rent exemption deposit of 0.00203928 SOL (~2,039,280 lamports).

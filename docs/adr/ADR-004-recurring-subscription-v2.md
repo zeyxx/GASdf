@@ -3,6 +3,8 @@
 ## Status
 Proposed
 
+GAS0 reconciliation: no proprietary PDA implementation is authorized by this proposal. Compare native Solana Subscriptions & Allowances first, as recorded in [GAS0](https://github.com/zeyxx/GASdf/issues/30#issuecomment-7112620669). The mechanism below remains historical proposal material, not a delivered or ratified architecture.
+
 ## Context
 
 V1 subscriptions are session-based: one-time payment per session (open → quoted → pending → settled/expired). Each renewal requires a new user signature. This creates friction for recurring billing (monthly/weekly subscriptions).
