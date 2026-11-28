@@ -1,166 +1,63 @@
 # GASdf Architecture
 
-> **Sovereign Gasless Relay & Atomic Subscription Engine for Solana.**
+Source-level description at the GAS0 reconciliation baseline `f9abaae0`, with separately scoped experimental evidence in [ROADMAP](ROADMAP.md). It is not a current deployment read-back.
 
-This document describes the material, observable production architecture of GASdf.
+## 1. Responsibility and topology
 
----
-
-## 1. High-Level Topology
-
-```
-┌────────────────────────────────────────────────────────┐
-│                        CLIENT                          │
-│   (TrenchScanner / CultScreener / Frontend dApps)      │
-│   Uses: @gasdf/sdk (packages/sdk)                      │
-└───────────────────────────┬────────────────────────────┘
-                            │ HTTPS (TLS via Let's Encrypt)
-                            ▼
-┌────────────────────────────────────────────────────────┐
-│          INGRESS BASTION (LXC 109 - 10.10.10.128)      │
-│   Public Domain: gasdf.talaria.build                   │
-│   - Caddy (Reverse Proxy + TLS Termination)            │
-│   - nftables (Kernel SYN-Flood & Rate Limiting)        │
-└───────────────────────────┬────────────────────────────┘
-                            │ Reverse Proxy (Internal LAN)
-                            ▼
-┌────────────────────────────────────────────────────────┐
-│          RELAY WORKER & SIGNER (LXC 107 - 10.10.10.127)│
-│                                                        │
-│   ┌────────────────────────────────────────────────┐   │
-│   │ gasdf-relay.service (Port 3000)                │   │
-│   │ - Hexagonal Architecture (Domain / Adapters)   │   │
-│   │ - SQLite Session Store (WAL mode)              │   │
-│   │ - Jupiter DEX Routing & Priority Estimator     │   │
-│   │ - Adversarial Wire Tx Inspection (Burn check)  │   │
-│   │ - In-Memory Quote Rate Limiter (60 req/min/IP) │   │
-│   └───────────────────────┬────────────────────────┘   │
-│                           │ Local HTTP                 │
-│                           ▼                            │
-│   ┌────────────────────────────────────────────────┐   │
-│   │ gasdf-kora-mainnet.service (Port 14001)        │   │
-│   │ - Isolated Solana Fee-Payer Signer             │   │
-│   │ - Strict Whitelist Policy (No transfer,        │   │
-│   │   Token/System/Jupiter programs only)          │   │
-│   └───────────────────────┬────────────────────────┘   │
-└───────────────────────────┼────────────────────────────┘
-                            │ Co-signed Transaction Broadcast
-                            ▼
-┌────────────────────────────────────────────────────────┐
-│                   SOLANA MAINNET-BETA                  │
-│   - User pays in USDC, USDT, or SOL                    │
-│   - Kora covers network gas                            │
-│   - Jupiter executes atomic swap                       │
-│   - Protocol burns $ASDF fee atomically                │
-└────────────────────────────────────────────────────────┘
+```text
+Application / agent (offer, wallet, entitlement)
+                   |
+              SDK / HTTP
+                   |
+    GASdf gateway: domain + orchestration
+         |          |            |
+     persistence  Jupiter      Kora
+         |          |            |
+     SQLite/JSONL   +------ Solana SPL / consensus
 ```
 
----
+[PRD](PRD.md) owns the product boundaries. [ADR-001](adr/ADR-001-hexagonal-domain-extraction.md) accepts a light hexagonal approach. Its implementation is partial: HTTP routes still contain orchestration. No generic framework or extra ports are required by this document.
 
-## 2. Core Components
+## 2. Current source components
 
-### A. Client SDK (`packages/sdk/`)
-- Built on modern `@solana/kit` and `@solana/web3.js` v2.
-- Handles quote requests, atomic session management, wallet signing orchestration, and relay submission.
-- Fully tested (70/70 passing unit/integration tests).
+| Component | Source-level state |
+| --- | --- |
+| Checkout SDK | `packages/sdk/src/subscription/`, exported as `GasdfClient`; uses wallet-standard-shaped signing, current convenience path specifies mainnet chain identifier |
+| Historical SDK | `packages/sdk/src/client.ts`, React hooks and instruction exports; compatibility surface remains present, not a second product authority |
+| HTTP composition | `relay-gateway/src/index.ts`; mounts subscription router and experimental x402 relay paths |
+| Pure decisions | `relay-gateway/src/domain/`: gasless, quote, priority, subscription, atomic |
+| Checkout orchestration | `relay-gateway/src/subscription/router.ts`; quote, session, prepare, submit and settlement paths |
+| Transaction building | `relay-gateway/src/adapters/builder/`, Jupiter quote and priority adapters; conditional ATA lifecycle per ADR-002 |
+| Execution | `relay-gateway/src/kora/client.ts`: HTTP client to external Kora; fee estimation and sign/send. Actual deployed version and configuration unknown |
+| State and proof | `relay-gateway/src/adapters/storage/sqlite-session-store.ts` and `relay-gateway/src/ledger/ledger.ts`; session persistence and JSONL records, not yet a proven atomic business settlement |
+| x402 | `relay-gateway/src/facilitator/` plus relay example paths; separate evaluation, compatibility with resolved Kit dependencies unproven |
+| Economics | `relay-gateway/src/burn/`, `refill/`, `calibration/`: decision functions and proof helpers; presence does not establish automatic workers |
+| Historical on-chain surface | `programs/gasdf` and SDK vault instruction; no demonstrated dependency of current checkout |
 
-### B. Relay Gateway (`relay-gateway/`)
-- Pure hexagonal architecture (`ADR-001`).
-- **Core Domain:** Pure functions without I/O (`relay-gateway/src/domain/quote`, `relay-gateway/src/domain/subscription`, `relay-gateway/src/domain/priority`).
-- **Adapters:** SQLite for persistence (`sqlite-session-store.ts`), Jupiter client for route quotes (`quote-client.ts`), and Atomic Tx Builder (`atomic-tx-builder.ts`).
-- **Security Gates:**
-  - `verifyAtomicSubscriptionTxIntegrity`: Decompiles submitted wire transactions to ensure the Kora fee-payer is retained, the buyer authority matches, and the exact SPL BurnChecked amount for $ASDF is present.
-  - Session TTL and staleness enforcement.
-  - In-memory rate limiting on quote endpoints.
+## 3. HTTP and data authorities
 
-### C. Isolated Kora Signer (`cynic-kora`)
-- High-performance, isolated fee-payer daemon running on LXC 107.
-- Enforces an immutable security policy (`kora-mainnet.toml`):
-  - `allow_transfer = false` (prevents malicious drains of the signer's SOL).
-  - Program Whitelist: System Program, SPL Token Program, SPL Associated Token Program, Jupiter v6, Raydium CPMM / CLMM / AMM.
+The route mount is `/subscription`. The router exposes `GET /plans`, `GET /tokens`, `GET /quote/live`, `POST /sessions` and session-specific `/quote`, `/settle`, `/prepare-tx`, `/submit-tx`. These are source-level paths relative to the mount, not a guarantee of deployed availability or a recommendation to invoke mutations. The gateway also declares `/health`, `/relay/send` and a conditional `/relay/send-upto`. Facilitator HTTP is separate.
 
-### D. Testing & Simulation Substrate (`scripts/` & Surfpool)
-- Development and adversarial testing leverage **Surfpool** (LiteSVM on `192.168.0.25:8899`).
-- Mainnet account states (USDC mint, Jupiter pools, $ASDF) are forked on demand with sub-second execution without consuming mainnet SOL.
+The historical generic SDK calls routes such as `/quote`, `/submit`, `/tokens` and `/stats`, which are not mounted in that form in the current composition. Inventory consumers before deprecation or removal.
 
----
+| Data | Source in current checkout |
+| --- | --- |
+| Accepted checkout tokens and session limits | [payment-tokens.json](../contracts/subscription-reference/fixtures/payment-tokens.json), loaded by index.ts |
+| Example plan registry | [plans.json](../contracts/subscription-reference/fixtures/plans.json), loaded by index.ts; merchant authorization is not established by the fixture |
+| Default live quote lifetime | `relay-gateway/src/domain/quote/decision.ts`; distinct from the session lifetime in the registry |
+| Economic policy | [TOKENOMICS](TOKENOMICS.md); not a runtime config read-back |
+| SDK release source | `packages/sdk` on main; standalone `sdk` branch is a distribution snapshot |
 
-## 3. Storage & Consensus Proofs
+Current storage has separate session and ledger implementations. A settlement needs durable reconciliation of the obligation, transaction result and receipt; confirmation alone is not finality. E01 exercised these components but did not establish business-level uniqueness. Detailed security review stays private.
 
-- **Database:** SQLite running locally on LXC 107 (`/var/lib/cynic/projects/kora/relay-gateway/data/sessions.db`).
-- **Authority SSOT:**
-  - Token Mint: `9zB5wRarXMj86MymwLumSKA1Dx35zPqqKfcZtK1Spump` (symbol on-chain: `asdfasdfa`, short name: `$ASDF`).
-  - Token Name (on-chain): `asdfasdf`
-  - Mainnet Fee Payer: `Bcuw4Xb9wmjDUpTsADn8ZM9Rigdhehaf5jfbJndH4rcC`.
-  - Ingress: `https://gasdf.talaria.build`.
+## 4. Execution and trust boundary
 
----
+The user authorizes their wallet transaction; the merchant validates its entitlement decision; GASdf coordinates the obligation and evidence; Kora applies execution/sponsor policies; Solana supplies consensus evidence. Jupiter/SPL execution is external. Verify claims rather than treating a returned signature or an HTTP success as sufficient evidence.
 
-## 10. B2B2C Trust Model
+ADR-002 documents conditional rent recovery for a transient ATA. Its accepted intent is preserved; the complete swap/rent flow has not been re-proven by E01.
 
-GASdf is B2B2C. Integrators (B2B) embed GASdf in their products. End users (B2C) never interact with GASdf directly.
+## 5. Runtime and candidate extensions
 
-### Trust Layers
+The previous architecture recorded a Caddy ingress, a gateway and an isolated Kora service. Current deployment, availability, version, configuration, security settings and worker activity are **unknown in this cycle**. The former topology remains in the [historical architecture snapshot](https://github.com/zeyxx/GASdf/blob/f9abaae0e8d51846d9e2a224de0185bebcfdfac4/docs/ARCHITECTURE.md), not as current runtime instructions.
 
-| Layer | Who trusts whom | Mechanism |
-|---|---|---|
-| End user → Integrator | User trusts TrenchScanner's UI | SIWS auth, familiar wallet flow |
-| Integrator → GASdf | Integrator trusts GASdf's execution | On-chain verification (SPL burn, Jupiter slippage) |
-| GASdf → Solana | GASdf trusts the chain | Standard Solana programs |
-
-### What Integrators Can Verify On-Chain
-
-- SPL burn instruction (burn actually happened)
-- Jupiter swap slippage (fee within tolerance)
-- Token transfer (correct amount, correct destination)
-- Transaction signature (user signed)
-
-### What Integrators Must Trust Off-Chain
-
-- Tx assembly correctness (server builds the tx)
-- Fee calculation accuracy (server computes the fee)
-- Relayer uptime (Kora signer availability)
-- Ledger accuracy (append-only JSONL)
-
-### V2 Trust Improvements
-
-- Squads multisig for treasury (integrator can verify who controls funds)
-- On-chain fee verification program (integrator can verify fee <= maxFee)
-- Subscription PDA (integrator can verify subscription state on-chain)
-
-## 11. On-Chain vs Off-Chain Decision Matrix
-
-| Function | Layer | SOTA Practice | V2 Program? |
-|---|---|---|---|
-| Tx assembly | Off-chain | Jupiter does the same | No |
-| Gas payment | Off-chain | Kora (Solana Foundation standard) | No |
-| Price oracle | Off-chain | Jupiter API + Pyth | No |
-| Auth | Off-chain | SIWS | No |
-| Token swap | On-chain | Jupiter/Orca program | No (existing) |
-| Token burn | On-chain | SPL burn instruction | No (existing) |
-| Token transfer | On-chain | SPL transfer | No (existing) |
-| Fee calculation | Off-chain (V1) | Slippage on-chain (Jupiter pattern) | Yes (V2) |
-| Treasury management | Off-chain (V1) | Squads multisig | Yes (V2) |
-| Subscription state | Off-chain (V1) | On-chain PDA | Yes (V2) |
-| Subscription renewal | Off-chain (V1) | Keeper/cron on-chain | Yes (V2) |
-
-## 12. Webhook Contract (Proposed)
-
-**Direction**: TrenchScanner → Trading Agent (NOT GASdf)
-
-**Endpoint**: `POST /webhook/alerts`
-**Auth**: HMAC-SHA256 (shared secret in `X-GASdf-Signature` header)
-**Retry**: 3× on non-2xx with exponential backoff
-
-**Payload**:
-```json
-{
-  "token": "mint_address",
-  "alertSnapshot": { "mcap": 0, "timestamp": 0, "score": 0 },
-  "latest": { "mcap": 0, "timestamp": 0 },
-  "peak": { "mcap": 0, "timestamp": 0 },
-  "curated": { "model": "string", "verdicts": [], "confidence": 0 }
-}
-```
-
-**Response**: 2xx on success, 4xx on invalid payload, 5xx triggers retry.
+Recurring authorization, multisig, native allowances, x402 provider changes and privacy are candidate extensions. Prefer proven native functionality; do not require new proprietary programs without evidence of a gap.

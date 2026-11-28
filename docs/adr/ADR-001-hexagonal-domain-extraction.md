@@ -2,6 +2,7 @@
 
 **Status:** accepted (operator-decided, 2026-10-18)
 **Context:** GASdf est actuellement en architecture layered (routes → services → utils/infra). Les docs déclarent une architecture hexagonale qui n'est pas implémentée. Le protocole doit émerger organiquement des preuves, donc le domaine doit être testable isolément et auditable.
+**Reconciliation note (GAS0):** the accepted light hexagonal decision is retained. The old source paths, economic vocabulary and migration plan below are historical context, not present-state authority. See [ARCHITECTURE](../ARCHITECTURE.md) and [TOKENOMICS](../TOKENOMICS.md).
 **Decision:** extraire un domaine pur avec des ports typés, l'infra derrière des adapters. Alignement avec le modèle CYNIC (FCIS : logique pure dans domain/, side effects derrière des ports dans adapters/).
 
 ---
